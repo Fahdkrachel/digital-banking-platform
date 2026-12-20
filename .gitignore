@@ -1,0 +1,6 @@
+.env
+**/target/
+**/.idea/
+**/node_modules/
+*.iml
+/my-ia-agents-app/
