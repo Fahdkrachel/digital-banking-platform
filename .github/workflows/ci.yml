@@ -1,0 +1,48 @@
+name: K-Bank CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kbank
+          POSTGRES_PASSWORD: kbank_ci
+          POSTGRES_DB: kbank_accounts
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kbank -d kbank_accounts"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      POSTGRES_USER: kbank
+      POSTGRES_PASSWORD: kbank_ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Create fees database
+        run: docker exec ${{ job.services.postgres.id }} createdb -U kbank kbank_fees_fx
+      - name: Maven and SonarQube Cloud
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >-
+          mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.1.0.4751:sonar
+          -Dsonar.projectKey=Fahdkrachel_digital-banking-platform
+          -Dsonar.organization=fahdkrachel
+      - name: Maven verification for fork pull requests
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository
+        run: mvn -B verify
