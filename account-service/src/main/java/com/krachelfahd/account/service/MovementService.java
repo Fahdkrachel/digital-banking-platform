@@ -63,12 +63,14 @@ public class MovementService {
                     .map(AccountMovement::getAmountMad).reduce(BigDecimal.ZERO,BigDecimal::add);
             if (limit!=null && used.add(r.amountMad()).compareTo(limit)>0) throw conflict("PLAFOND_DEPASSE");
             if (group.equals("TRANSFER") && !r.duplicateConfirmed() && r.counterparty()!=null) {
-                boolean duplicate=movements.findByAccountIdAndCreatedAtAfter(r.accountId(),Instant.now().minusSeconds(600)).stream()
+                Instant now=Instant.now();
+                boolean duplicate=movements.findByAccountIdAndCreatedAtAfter(r.accountId(),now.minusSeconds(600)).stream()
                     .anyMatch(m -> limitGroup(m.getOperationType()).equals("TRANSFER")
                         && (m.getState()==State.PENDING || m.getState()==State.COMPLETED)
                         && m.getCurrency()==r.currency() && m.getAmount().compareTo(r.amount())==0
                         && r.counterparty().equalsIgnoreCase(m.getCounterparty())
-                        && !m.getCreatedAt().isBefore(Instant.now().minusSeconds(600)));
+                        && !m.getCreatedAt().isBefore(now.minusSeconds(600))
+                        && !m.getCreatedAt().isAfter(now));
                 if (duplicate) throw conflict("DOUBLON_SUSPECTE");
             }
             source.reserve(r.amount().add(r.fees()));

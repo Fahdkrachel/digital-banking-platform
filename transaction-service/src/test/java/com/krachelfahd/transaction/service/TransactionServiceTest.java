@@ -2,6 +2,7 @@ package com.krachelfahd.transaction.service;
 
 import com.krachelfahd.transaction.client.AccountClient;
 import com.krachelfahd.transaction.client.FeesFxClient;
+import com.krachelfahd.transaction.client.KGuardClient;
 import com.krachelfahd.transaction.domain.TransactionMessages.*;
 import com.krachelfahd.transaction.dto.TransactionDtos.Create;
 import com.krachelfahd.transaction.dto.TransactionDtos.View;
@@ -11,7 +12,10 @@ import org.axonframework.commandhandling.CommandExecutionException;
 import org.axonframework.commandhandling.gateway.CommandGateway;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -84,8 +88,19 @@ class TransactionServiceTest {
         ));
 
         assertThat(id).startsWith("TXN-");
+        ArgumentCaptor<KGuardClient.Request> riskCaptor = ArgumentCaptor.forClass(KGuardClient.Request.class);
         ArgumentCaptor<AccountClient.Reserve> reserveCaptor = ArgumentCaptor.forClass(AccountClient.Reserve.class);
-        verify(accounts).reserve(reserveCaptor.capture());
+        InOrder order = inOrder(partnerQueries, accounts, commands);
+        order.verify(partnerQueries).assess(riskCaptor.capture());
+        order.verify(accounts).reserve(reserveCaptor.capture());
+        order.verify(commands).sendAndWait(any(com.krachelfahd.transaction.domain.TransactionMessages.Create.class));
+
+        assertThat(riskCaptor.getValue().transactionId()).isEqualTo(id);
+        assertThat(riskCaptor.getValue().accountId()).isEqualTo("ACC-1");
+        assertThat(riskCaptor.getValue().beneficiary()).isEqualTo("ACC-2");
+        assertThat(riskCaptor.getValue().operationType()).isEqualTo("INTERNAL_TRANSFER");
+        assertThat(riskCaptor.getValue().amountMad()).isEqualByComparingTo("300.00");
+
         assertThat(reserveCaptor.getValue().transactionId()).isEqualTo(id);
         assertThat(reserveCaptor.getValue().destinationAccountId()).isEqualTo("ACC-2");
         assertThat(reserveCaptor.getValue().counterparty()).isEqualTo("ACC-2");
@@ -114,6 +129,10 @@ class TransactionServiceTest {
                 TransactionType.INTERNAL_TRANSFER, "ACC-1", "ACC-2", null,
                 new BigDecimal("100.00"), Currency.EUR, "REF-FX", true
         ));
+
+        ArgumentCaptor<KGuardClient.Request> riskCaptor = ArgumentCaptor.forClass(KGuardClient.Request.class);
+        verify(partnerQueries).assess(riskCaptor.capture());
+        assertThat(riskCaptor.getValue().amountMad()).isEqualByComparingTo("1080.00");
 
         ArgumentCaptor<AccountClient.Reserve> captor = ArgumentCaptor.forClass(AccountClient.Reserve.class);
         verify(accounts).reserve(captor.capture());
@@ -183,6 +202,7 @@ class TransactionServiceTest {
                 TransactionType.CASH_DEPOSIT, "ACC-1", null, null,
                 new BigDecimal("100.00"), Currency.MAD, "REF-1", false
         )), HttpStatus.BAD_REQUEST);
+        verify(partnerQueries, never()).assess(any());
         verifyNoInteractions(accounts, commands);
     }
 
@@ -254,6 +274,7 @@ class TransactionServiceTest {
                 TransactionType.NATIONAL_TRANSFER, "ACC-1", null, "Karim",
                 new BigDecimal("100.00"), Currency.MAD, "REF-1", false
         )), HttpStatus.BAD_REQUEST);
+        verify(partnerQueries, never()).assess(any());
         verify(accounts, never()).reserve(any());
     }
 
@@ -281,6 +302,9 @@ class TransactionServiceTest {
 
     @Test
     void lifecycleMethods_dispatchExpectedCommands() {
+        when(partnerQueries.risk("TXN-1"))
+                .thenReturn(new KGuardClient.Assessment("TXN-1", 10, "LOW", "NORMAL", ""));
+
         service.complete("TXN-1");
         service.fail("TXN-2", "ERR");
         service.cancel("TXN-3", "USER");
@@ -290,6 +314,27 @@ class TransactionServiceTest {
         verify(commands).sendAndWait(any(Fail.class));
         verify(commands).sendAndWait(any(Cancel.class));
         verify(commands).sendAndWait(any(Reverse.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"NORMAL", "APPROVED"})
+    void complete_allowsWhenKGuardStatusIsNormalOrApproved(String reviewStatus) {
+        when(partnerQueries.risk("TXN-OK"))
+                .thenReturn(new KGuardClient.Assessment("TXN-OK", 20, "LOW", reviewStatus, ""));
+
+        service.complete("TXN-OK");
+
+        verify(commands).sendAndWait(any(Complete.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"AWAITING_CONFIRMATION", "AWAITING_REVIEW", "REJECTED"})
+    void complete_throwsConflictWhenKGuardValidationNotPassed(String reviewStatus) {
+        when(partnerQueries.risk("TXN-BLOCKED"))
+                .thenReturn(new KGuardClient.Assessment("TXN-BLOCKED", 75, "HIGH", reviewStatus, "Signal"));
+
+        assertStatus(() -> service.complete("TXN-BLOCKED"), HttpStatus.CONFLICT);
+        verify(commands, never()).sendAndWait(any(Complete.class));
     }
 
     // --- queries ---

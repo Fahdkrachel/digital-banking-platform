@@ -60,6 +60,8 @@ public class TransactionService {
         BigDecimal amountMad=convert(request.amount(),request.currency().name(),"MAD");
         BigDecimal destinationAmount=destination==null ? null : convert(request.amount(),request.currency().name(),destination.currency());
         String counterparty=destination==null ? request.beneficiary() : destination.id();
+        partnerQueries.assess(new KGuardClient.Request(id,request.accountId(),counterparty,request.type().name(),
+                amountMad,null,null));
         accounts.reserve(new AccountClient.Reserve(id,request.accountId(),destination==null ? null : destination.id(),
                 counterparty,request.type().name(),request.currency().name(),destination==null ? null : destination.currency(),
                 request.amount(),fee,amountMad,destinationAmount,!debit,request.duplicateConfirmed()));
@@ -76,7 +78,12 @@ public class TransactionService {
     private BigDecimal convert(BigDecimal amount,String from,String to) {
         return from.equals(to) ? amount : partnerQueries.convert(new FeesFxClient.ConversionRequest(amount,from,to)).convertedAmount();
     }
-    public void complete(String id) { commands.sendAndWait(new Complete(id,Instant.now())); }
+    public void complete(String id) {
+        var risk=partnerQueries.risk(id);
+        if (!"NORMAL".equals(risk.reviewStatus()) && !"APPROVED".equals(risk.reviewStatus()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"Validation K-Guard requise");
+        commands.sendAndWait(new Complete(id,Instant.now()));
+    }
     public void fail(String id,String reason) { commands.sendAndWait(new Fail(id,reason,Instant.now())); }
     public void cancel(String id,String reason) { commands.sendAndWait(new Cancel(id,reason,Instant.now())); }
     public void reverse(String id,String reason) { commands.sendAndWait(new Reverse(id,reason,Instant.now())); }
