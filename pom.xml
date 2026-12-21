@@ -6,9 +6,11 @@
   <packaging>pom</packaging>
   <name>K-Bank</name>
   <modules>
+    <module>transaction-contracts</module>
     <module>account-service</module>
     <module>fees-fx-service</module>
     <module>transaction-service</module>
     <module>kguard-service</module>
+    <module>notification-service</module>
   </modules>
 </project>
