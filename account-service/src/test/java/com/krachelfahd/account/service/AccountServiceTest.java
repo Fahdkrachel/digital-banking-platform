@@ -287,7 +287,7 @@ class AccountServiceTest {
     void closeAccount_closesAccountAndDeactivatesCardWhenBalanceAndReservedAreZero() {
         BankAccount account = accountOf(customerWithId(1L), AccountType.ESSENTIEL, Currency.MAD, "0.00");
         BankCard card = new BankCard(account, "1234", CardType.CLASSIC);
-        when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(accounts.findForUpdate(account.getId())).thenReturn(Optional.of(account));
         when(cards.findByAccountId(account.getId())).thenReturn(Optional.of(card));
 
         AccountResponse response = service.closeAccount(account.getId());
@@ -299,7 +299,7 @@ class AccountServiceTest {
     @Test
     void closeAccount_closesAccountWhenNoCardExists() {
         BankAccount account = accountOf(customerWithId(1L), AccountType.ESSENTIEL, Currency.MAD, "0.00");
-        when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(accounts.findForUpdate(account.getId())).thenReturn(Optional.of(account));
         when(cards.findByAccountId(account.getId())).thenReturn(Optional.empty());
 
         AccountResponse response = service.closeAccount(account.getId());
@@ -310,7 +310,7 @@ class AccountServiceTest {
     @Test
     void closeAccount_throwsConflictWhenBalanceNonZero() {
         BankAccount account = accountOf(customerWithId(1L), AccountType.ESSENTIEL, Currency.MAD, "10.00");
-        when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(accounts.findForUpdate(account.getId())).thenReturn(Optional.of(account));
 
         assertStatus(() -> service.closeAccount(account.getId()), HttpStatus.CONFLICT);
         assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIF);
@@ -321,7 +321,7 @@ class AccountServiceTest {
     void closeAccount_throwsConflictWhenReservedAmountNonZero() {
         BankAccount account = accountOf(customerWithId(1L), AccountType.ESSENTIEL, Currency.MAD, "0.00");
         ReflectionTestUtils.setField(account, "reservedAmount", new BigDecimal("25.00"));
-        when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(accounts.findForUpdate(account.getId())).thenReturn(Optional.of(account));
 
         assertStatus(() -> service.closeAccount(account.getId()), HttpStatus.CONFLICT);
         assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIF);
@@ -331,7 +331,7 @@ class AccountServiceTest {
     void closeAccount_throwsConflictWhenAlreadyClosed() {
         BankAccount account = accountOf(customerWithId(1L), AccountType.ESSENTIEL, Currency.MAD, "0.00");
         account.close();
-        when(accounts.findById(account.getId())).thenReturn(Optional.of(account));
+        when(accounts.findForUpdate(account.getId())).thenReturn(Optional.of(account));
 
         assertStatus(() -> service.closeAccount(account.getId()), HttpStatus.CONFLICT);
     }

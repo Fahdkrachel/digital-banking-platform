@@ -8,5 +8,6 @@
   <modules>
     <module>account-service</module>
     <module>fees-fx-service</module>
+    <module>transaction-service</module>
   </modules>
 </project>
