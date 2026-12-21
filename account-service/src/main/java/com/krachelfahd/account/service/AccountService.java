@@ -63,7 +63,8 @@ public class AccountService {
     }
 
     public AccountResponse closeAccount(String id) {
-        BankAccount a = active(id);
+        BankAccount a = accounts.findForUpdate(id).orElseThrow(() -> missing("Compte introuvable"));
+        if (a.getStatus() != AccountStatus.ACTIF) throw conflict("Compte clôturé");
         if (a.getBookBalance().signum() != 0 || a.getReservedAmount().signum() != 0)
             throw conflict("Le solde et les réservations doivent être nuls");
         a.close();

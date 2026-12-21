@@ -35,6 +35,8 @@ jobs:
           cache: maven
       - name: Create fees database
         run: docker exec ${{ job.services.postgres.id }} createdb -U kbank kbank_fees_fx
+      - name: Create transactions database
+        run: docker exec ${{ job.services.postgres.id }} createdb -U kbank kbank_transactions
       - name: Maven and SonarQube Cloud
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:

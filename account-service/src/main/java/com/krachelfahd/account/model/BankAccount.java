@@ -46,6 +46,22 @@ public class BankAccount {
         withdrawalLimit = withdrawal; cardLimit = card; transferLimit = transfer;
     }
     public void close() { status = AccountStatus.CLOTURE; }
+    public void reserve(BigDecimal amount) {
+        if (!canDebit(amount)) throw new IllegalStateException("Solde insuffisant");
+        reservedAmount=reservedAmount.add(amount);
+    }
+    public void release(BigDecimal amount) {
+        if (amount.signum()<=0 || reservedAmount.compareTo(amount)<0) throw new IllegalStateException("Réservation invalide");
+        reservedAmount=reservedAmount.subtract(amount);
+    }
+    public void debit(BigDecimal amount) {
+        if (!canDebit(amount)) throw new IllegalStateException("Solde insuffisant");
+        bookBalance=bookBalance.subtract(amount);
+    }
+    public void credit(BigDecimal amount) {
+        if (status!=AccountStatus.ACTIF || amount==null || amount.signum()<=0) throw new IllegalStateException("Crédit invalide");
+        bookBalance=bookBalance.add(amount);
+    }
     public String getId() { return id; }
     public String getIban() { return iban; }
     public Customer getCustomer() { return customer; }
