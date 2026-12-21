@@ -2,6 +2,7 @@ package com.krachelfahd.transaction.service;
 
 import com.krachelfahd.transaction.client.AccountClient;
 import com.krachelfahd.transaction.client.FeesFxClient;
+import com.krachelfahd.transaction.client.KGuardClient;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,6 +22,9 @@ class PartnerQueryServiceTest {
 
     @Mock
     private FeesFxClient fees;
+
+    @Mock
+    private KGuardClient guard;
 
     @InjectMocks
     private PartnerQueryService service;
@@ -53,5 +57,23 @@ class PartnerQueryServiceTest {
         when(fees.convert(request)).thenReturn(expected);
 
         assertThat(service.convert(request)).isEqualTo(expected);
+    }
+
+    @Test
+    void assess_delegatesToKGuardClient() {
+        var request = new KGuardClient.Request("TXN-1", "ACC-1", "Salma", "NATIONAL_TRANSFER",
+                new BigDecimal("1000.00"), null, null);
+        var expected = new KGuardClient.Assessment("TXN-1", 20, "LOW", "NORMAL", "Nouveau bénéficiaire +20");
+        when(guard.assess(request)).thenReturn(expected);
+
+        assertThat(service.assess(request)).isEqualTo(expected);
+    }
+
+    @Test
+    void risk_delegatesToKGuardClient() {
+        var expected = new KGuardClient.Assessment("TXN-1", 75, "HIGH", "AWAITING_REVIEW", "Montant très élevé +35");
+        when(guard.get("TXN-1")).thenReturn(expected);
+
+        assertThat(service.risk("TXN-1")).isEqualTo(expected);
     }
 }
