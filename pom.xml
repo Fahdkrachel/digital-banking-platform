@@ -9,5 +9,6 @@
     <module>account-service</module>
     <module>fees-fx-service</module>
     <module>transaction-service</module>
+    <module>kguard-service</module>
   </modules>
 </project>
