@@ -20,7 +20,8 @@ public class RiskScoringService {
         if (request.operationType().endsWith("TRANSFER") && request.beneficiary()!=null && history.stream()
                 .anyMatch(h -> request.beneficiary().equalsIgnoreCase(h.getBeneficiary())
                         && request.amountMad().compareTo(h.getAmountMad())==0
-                        && !h.getCreatedAt().isBefore(now.minusSeconds(600)))) {
+                        && !h.getCreatedAt().isBefore(now.minusSeconds(600))
+                        && !h.getCreatedAt().isAfter(now))) {
             score+=30; signals.add("Doublon possible REG-009 +30");
         }
         if (request.amountMad().compareTo(new BigDecimal("50000"))>=0) {
@@ -34,7 +35,8 @@ public class RiskScoringService {
                 score+=20; signals.add("Écart aux montants habituels +20");
             }
         }
-        if (history.stream().filter(h -> !h.getCreatedAt().isBefore(now.minusSeconds(600))).count()>=3) {
+        if (history.stream().filter(h -> !h.getCreatedAt().isBefore(now.minusSeconds(600))
+                && !h.getCreatedAt().isAfter(now)).count()>=3) {
             score+=20; signals.add("Opérations rapprochées +20");
         }
         int hour=now.atZone(ZoneId.of("Africa/Casablanca")).getHour();
