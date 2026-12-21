@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: kbank
           POSTGRES_PASSWORD: kbank_ci
@@ -41,6 +41,8 @@ jobs:
         run: docker exec ${{ job.services.postgres.id }} createdb -U kbank kbank_kguard
       - name: Create notifications database
         run: docker exec ${{ job.services.postgres.id }} createdb -U kbank kbank_notifications
+      - name: Create RAG database
+        run: docker exec ${{ job.services.postgres.id }} createdb -U kbank kbank_rag
       - name: Maven and SonarQube Cloud
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
