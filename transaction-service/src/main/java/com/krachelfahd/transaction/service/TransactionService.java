@@ -20,12 +20,14 @@ public class TransactionService {
     private final TransactionViewRepository views;
     private final AccountClient accounts;
     private final FeesFxClient fees;
+    private final PartnerQueryService partnerQueries;
     public TransactionService(CommandGateway commands, TransactionViewRepository views,
-                              AccountClient accounts, FeesFxClient fees) {
+                              AccountClient accounts, FeesFxClient fees, PartnerQueryService partnerQueries) {
         this.commands=commands; this.views=views; this.accounts=accounts; this.fees=fees;
+        this.partnerQueries=partnerQueries;
     }
     public String create(com.krachelfahd.transaction.dto.TransactionDtos.Create request) {
-        var account=accounts.get(request.accountId());
+        var account=partnerQueries.account(request.accountId());
         if (!"ACTIF".equals(account.status())) throw bad("Compte inactif");
         if (!request.currency().name().equals(account.currency())) throw bad("Devise du compte incompatible");
         boolean transfer=request.type()==TransactionType.INTERNAL_TRANSFER
@@ -34,7 +36,7 @@ public class TransactionService {
         if (transfer && request.type()==TransactionType.INTERNAL_TRANSFER) {
             if (request.destinationAccountId()==null || request.destinationAccountId().equals(request.accountId()))
                 throw bad("Compte destinataire distinct requis");
-            destination=accounts.get(request.destinationAccountId());
+            destination=partnerQueries.account(request.destinationAccountId());
             if (!"ACTIF".equals(destination.status())) throw bad("Destinataire inactif");
         } else if (transfer && (request.beneficiary()==null || request.beneficiary().isBlank())) {
             throw bad("Bénéficiaire requis");
@@ -49,7 +51,7 @@ public class TransactionService {
             case CASH_WITHDRAWAL -> "ATM_KBANK";
             case CASH_DEPOSIT, DIRECT_DEBIT -> "INCOMING_TRANSFER";
         };
-        BigDecimal fee=fees.calculate(new FeesFxClient.FeeRequest(feeType,request.amount(),
+        BigDecimal fee=partnerQueries.calculate(new FeesFxClient.FeeRequest(feeType,request.amount(),
                 request.currency().name())).fee();
         boolean debit=request.type()!=TransactionType.CASH_DEPOSIT;
         if (debit && account.availableBalance().compareTo(request.amount().add(fee))<0)
@@ -72,7 +74,7 @@ public class TransactionService {
         return id;
     }
     private BigDecimal convert(BigDecimal amount,String from,String to) {
-        return from.equals(to) ? amount : fees.convert(new FeesFxClient.ConversionRequest(amount,from,to)).convertedAmount();
+        return from.equals(to) ? amount : partnerQueries.convert(new FeesFxClient.ConversionRequest(amount,from,to)).convertedAmount();
     }
     public void complete(String id) { commands.sendAndWait(new Complete(id,Instant.now())); }
     public void fail(String id,String reason) { commands.sendAndWait(new Fail(id,reason,Instant.now())); }

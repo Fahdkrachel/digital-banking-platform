@@ -8,6 +8,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class TransactionExceptionHandler {
+    @ExceptionHandler(io.github.resilience4j.circuitbreaker.CallNotPermittedException.class)
+    public ResponseEntity<ProblemDetail> circuitOpen(Exception ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE, "Service partenaire temporairement indisponible."));
+    }
     @ExceptionHandler(feign.FeignException.class)
     public ResponseEntity<ProblemDetail> dependency(feign.FeignException ex) {
         HttpStatus status = ex.status() >= 400 && ex.status() < 500
