@@ -1,6 +1,7 @@
 package com.krachelfahd.notification.integration;
 
 import com.krachelfahd.transaction.domain.TransactionMessages.*;
+import com.krachelfahd.transaction.domain.ComplaintMessages;
 import com.krachelfahd.notification.model.TransactionRecipient;
 import com.krachelfahd.notification.repository.TransactionRecipientRepository;
 import com.krachelfahd.notification.service.NotificationService;
@@ -36,6 +37,14 @@ public class NotificationEventHandler {
     }
     @EventHandler public void on(Cancelled event) {
         enqueue(event.id(),"CANCELLED","Transaction annulée","Votre transaction a été annulée.");
+    }
+    @EventHandler public void on(ComplaintMessages.Opened event) {
+        notifications.enqueueEvent(event.complaintId()+":OPEN",event.accountId(),"Réclamation reçue",
+                "Votre réclamation a été enregistrée. Dossier : "+event.complaintId());
+    }
+    @EventHandler public void on(ComplaintMessages.Decided event) {
+        notifications.enqueueEvent(event.complaintId()+":DECISION",event.accountId(),"Décision de réclamation",
+                "Votre réclamation "+event.complaintId()+ (event.accepted() ? " a été acceptée." : " a été refusée."));
     }
     private void enqueue(String id,String state,String subject,String message) {
         String account=recipients.findById(id).map(TransactionRecipient::getAccountId).orElseGet(() -> {

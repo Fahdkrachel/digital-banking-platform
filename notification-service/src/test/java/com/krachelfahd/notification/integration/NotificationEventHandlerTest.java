@@ -4,6 +4,7 @@ import com.krachelfahd.notification.client.TransactionAccountClient;
 import com.krachelfahd.notification.model.TransactionRecipient;
 import com.krachelfahd.notification.repository.TransactionRecipientRepository;
 import com.krachelfahd.notification.service.NotificationService;
+import com.krachelfahd.transaction.domain.ComplaintMessages;
 import com.krachelfahd.transaction.domain.TransactionMessages.*;
 import com.krachelfahd.transaction.model.Currency;
 import com.krachelfahd.transaction.model.TransactionType;
@@ -95,6 +96,31 @@ class NotificationEventHandlerTest {
         verify(notifications).enqueueEvent(
                 "TXN-4:CANCELLED", "ACC-4", "Transaction annulée",
                 "Votre transaction a été annulée. Référence : TXN-4"
+        );
+    }
+
+    @Test
+    void onComplaintOpened_enqueuesNotification() {
+        handler.on(new ComplaintMessages.Opened("REC-1", "TXN-1", "ACC-1", NOW));
+
+        verify(notifications).enqueueEvent(
+                "REC-1:OPEN", "ACC-1", "Réclamation reçue",
+                "Votre réclamation a été enregistrée. Dossier : REC-1"
+        );
+    }
+
+    @Test
+    void onComplaintDecided_enqueuesAcceptedAndRejectedNotifications() {
+        handler.on(new ComplaintMessages.Decided("REC-1", "TXN-1", "ACC-1", true, "Doublon", NOW));
+        handler.on(new ComplaintMessages.Decided("REC-2", "TXN-2", "ACC-2", false, "Valide", NOW));
+
+        verify(notifications).enqueueEvent(
+                "REC-1:DECISION", "ACC-1", "Décision de réclamation",
+                "Votre réclamation REC-1 a été acceptée."
+        );
+        verify(notifications).enqueueEvent(
+                "REC-2:DECISION", "ACC-2", "Décision de réclamation",
+                "Votre réclamation REC-2 a été refusée."
         );
     }
 }
