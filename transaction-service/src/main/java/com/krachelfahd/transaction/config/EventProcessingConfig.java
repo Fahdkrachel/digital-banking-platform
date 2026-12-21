@@ -9,7 +9,10 @@ import org.springframework.context.annotation.Configuration;
 public class EventProcessingConfig {
     @Bean
     public ConfigurerModule movementErrorHandling() {
-        return configurer -> configurer.eventProcessing().registerListenerInvocationErrorHandler(
-                "account-movements", configuration -> PropagatingErrorHandler.instance());
+        return configurer -> {
+            var processing=configurer.eventProcessing();
+            processing.registerListenerInvocationErrorHandler("account-movements", configuration -> PropagatingErrorHandler.instance());
+            processing.registerListenerInvocationErrorHandler("transaction-audit", configuration -> PropagatingErrorHandler.instance());
+        };
     }
 }
