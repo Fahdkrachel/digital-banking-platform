@@ -17,6 +17,8 @@ public class AccountController {
     public CustomerResponse createCustomer(@Valid @RequestBody CreateCustomer request) {
         return service.createCustomer(request);
     }
+    @GetMapping("/customers/{id}")
+    public CustomerResponse customer(@PathVariable Long id) { return service.getCustomer(id); }
     @PostMapping("/accounts") @ResponseStatus(HttpStatus.CREATED)
     public AccountResponse createAccount(@Valid @RequestBody CreateAccount request) {
         return service.createAccount(request);

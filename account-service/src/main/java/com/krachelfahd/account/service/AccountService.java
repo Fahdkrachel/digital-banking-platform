@@ -26,6 +26,12 @@ public class AccountService {
         return new CustomerResponse(c.getId(), c.getName(), c.getEmail(), c.getBranchCode());
     }
 
+    @Transactional(readOnly = true)
+    public CustomerResponse getCustomer(Long id) {
+        Customer c=customers.findById(id).orElseThrow(() -> missing("Client introuvable"));
+        return new CustomerResponse(c.getId(),c.getName(),c.getEmail(),c.getBranchCode());
+    }
+
     public AccountResponse createAccount(CreateAccount request) {
         Customer customer = customers.findById(request.customerId()).orElseThrow(() -> missing("Client introuvable"));
         if (accounts.existsByIban(request.iban())) throw conflict("IBAN déjà utilisé");

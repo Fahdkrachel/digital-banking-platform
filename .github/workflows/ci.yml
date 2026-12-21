@@ -39,6 +39,8 @@ jobs:
         run: docker exec ${{ job.services.postgres.id }} createdb -U kbank kbank_transactions
       - name: Create K-Guard database
         run: docker exec ${{ job.services.postgres.id }} createdb -U kbank kbank_kguard
+      - name: Create notifications database
+        run: docker exec ${{ job.services.postgres.id }} createdb -U kbank kbank_notifications
       - name: Maven and SonarQube Cloud
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         env:
