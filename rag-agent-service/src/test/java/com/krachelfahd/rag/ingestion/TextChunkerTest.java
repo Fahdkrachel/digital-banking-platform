@@ -7,6 +7,7 @@ class TextChunkerTest {
     private final TextChunker chunker = new TextChunker();
 
     @Test void emptyTextProducesNoChunks() {
+        assertThat(chunker.split(null)).isEmpty();
         assertThat(chunker.split("  ")).isEmpty();
     }
 

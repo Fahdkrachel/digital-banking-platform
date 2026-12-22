@@ -69,6 +69,35 @@ class PdfTableExtractorTest {
         }
     }
 
+    @Test void extractsPageFiveLimitsTableWithMetadata() throws Exception {
+        try (var document = new PDDocument()) {
+            for (int p = 1; p <= 5; p++) document.addPage(new PDPage());
+            var page5 = document.getPage(4);
+            try (var stream = new PDPageContentStream(document, page5)) {
+                write(stream, 30, 700, "Type de compte");
+                write(stream, 150, 700, "Retrait DAB / jour");
+                write(stream, 280, 700, "Paiement carte / jour");
+                write(stream, 410, 700, "Virement sortant / jour");
+                write(stream, 530, 700, "Dépôt espèces");
+                write(stream, 30, 684, "Courant Essentiel");
+                write(stream, 150, 684, "3 000 MAD");
+                write(stream, 280, 684, "10 000 MAD");
+                write(stream, 410, 684, "20 000 MAD");
+                write(stream, 530, 684, "50 000 MAD");
+            }
+            var chunks = new PdfTableExtractor().extract(document, "Knowledge_Base.pdf", 5);
+
+            assertThat(chunks).hasSize(4);
+            assertThat(chunks).allSatisfy(chunk -> {
+                assertThat(chunk.document()).isEqualTo("Knowledge_Base.pdf");
+                assertThat(chunk.page()).isEqualTo(5);
+                assertThat(chunk.kind()).isEqualTo("TABLE_ROW");
+            });
+            assertThat(chunks).anySatisfy(chunk ->
+                assertThat(chunk.text()).contains("Courant Essentiel", "Retrait DAB / jour", "3 000 MAD"));
+        }
+    }
+
     private static void write(PDPageContentStream stream, float x, float y, String text) throws Exception {
         stream.beginText();
         stream.setFont(PDType1Font.HELVETICA, 8);

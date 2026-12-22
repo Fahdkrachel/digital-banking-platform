@@ -34,4 +34,32 @@ class HybridSearchServiceTest {
         assertThat(new HybridSearchService(embeddings, store, 0.75, mock(TableSearchService.class)).search("REG-009"))
             .containsExactly(reference);
     }
+
+    @Test void combinesExactReferenceTableWordsAndSemanticPrioritizingRelevantSources() {
+        var embeddings = mock(EmbeddingService.class);
+        var store = mock(KnowledgeStore.class);
+        var tables = mock(TableSearchService.class);
+
+        var refHit = new SearchResult(new KnowledgeChunk("Knowledge_Base.pdf", 12, "TEXT", "REG-009 anti-doublon", null), 1.0);
+        var tableHit = new SearchResult(new KnowledgeChunk("Knowledge_Base.pdf", 5, "TABLE_ROW",
+            "Plafonds et limites. Courant Essentiel — Retrait DAB / jour : 3 000 MAD.", null), 1.0);
+        var wordHit = new SearchResult(new KnowledgeChunk("Knowledge_Base.pdf", 5, "TEXT", "Plafonds journaliers", null), 0.6);
+        var lowSemantic = new SearchResult(new KnowledgeChunk("Knowledge_Base.pdf", 2, "TEXT", "Intro", null), 0.4);
+        var highSemantic = new SearchResult(new KnowledgeChunk("Knowledge_Base.pdf", 23, "TEXT", "FAQ retrait", null), 0.88);
+
+        when(store.searchReference("REG-009", 5)).thenReturn(List.of(refHit));
+        when(store.searchWords("REG-009 REG-009 plafond retrait", 10)).thenReturn(List.of(wordHit));
+        when(embeddings.queryVector("REG-009 REG-009 plafond retrait")).thenReturn("vec");
+        when(store.search("vec", 10)).thenReturn(List.of(highSemantic, lowSemantic));
+        when(tables.search("REG-009 REG-009 plafond retrait")).thenReturn(List.of(tableHit));
+
+        var results = new HybridSearchService(embeddings, store, 0.75, tables)
+            .search("REG-009 REG-009 plafond retrait");
+
+        verify(store, times(1)).searchReference("REG-009", 5);
+        assertThat(results).hasSize(3);
+        assertThat(results.get(0)).isEqualTo(refHit);
+        assertThat(results.get(1)).isEqualTo(tableHit);
+        assertThat(results).doesNotContain(lowSemantic);
+    }
 }
