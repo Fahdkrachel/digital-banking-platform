@@ -25,11 +25,12 @@ public class PdfIngestionService {
     private final EmbeddingService embeddings;
     private final KnowledgeStore store;
     private final LlmClient llm;
+    private final PdfTableExtractor tables;
 
     public PdfIngestionService(@Value("${rag.document}") Resource pdf, TextChunker chunker,
-            EmbeddingService embeddings, KnowledgeStore store, LlmClient llm) {
+            EmbeddingService embeddings, KnowledgeStore store, LlmClient llm, PdfTableExtractor tables) {
         this.pdf = pdf; this.chunker = chunker; this.embeddings = embeddings;
-        this.store = store; this.llm = llm;
+        this.store = store; this.llm = llm; this.tables = tables;
     }
 
     @Transactional
@@ -44,6 +45,7 @@ public class PdfIngestionService {
                 stripper.setEndPage(page);
                 for (String part : chunker.split(stripper.getText(pdfDocument)))
                     chunks.add(new KnowledgeChunk(document, page, "TEXT", part, null));
+                chunks.addAll(tables.extract(pdfDocument, document, page));
                 if (!describeImages) continue;
                 var resources = pdfDocument.getPage(page - 1).getResources();
                 if (resources == null) continue;
@@ -61,7 +63,7 @@ public class PdfIngestionService {
             }
         }
         store.removeDocument(document);
-        for (KnowledgeChunk chunk : chunks) store.save(chunk, embeddings.vector(chunk.text()));
+        for (KnowledgeChunk chunk : chunks) store.save(chunk, embeddings.passageVector(chunk.text()));
         return new IngestionResult(document, chunks.size(), describeImages);
     }
 

@@ -4,3 +4,5 @@
 **/node_modules/
 *.iml
 /my-ia-agents-app/
+
+/rag-agent-service/models/
