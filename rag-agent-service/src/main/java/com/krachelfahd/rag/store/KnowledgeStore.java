@@ -47,15 +47,25 @@ public class KnowledgeStore {
     }
 
     public List<SearchResult> searchWords(String question, int limit) {
+        String query = lexicalQuery(question);
+        if (query.isBlank()) return List.of();
         return jdbc.query("""
             SELECT document,page_number,kind,content,image_path,
-              ts_rank_cd(to_tsvector('french',content), plainto_tsquery('french',?)) AS score
+              ts_rank_cd(to_tsvector('french',content), websearch_to_tsquery('french',?)) AS score
             FROM rag_chunks WHERE embedding_model = ?
-              AND to_tsvector('french',content) @@ plainto_tsquery('french',?)
+              AND to_tsvector('french',content) @@ websearch_to_tsquery('french',?)
             ORDER BY score DESC, id LIMIT ?
-            """, mapper, question, EmbeddingService.MODEL_ID, question, limit);
+            """, mapper, query, EmbeddingService.MODEL_ID, query, limit);
     }
 
+    static String lexicalQuery(String question) {
+        var stop = java.util.Set.of("quel", "quelle", "quels", "quelles", "est", "sont", "le", "la", "les",
+            "de", "du", "des", "un", "une", "au", "aux", "pour", "par", "ce", "cet", "cette", "ces",
+            "en", "et", "ou", "dans", "sur", "comment", "combien", "compte", "comptes", "l", "d");
+        return java.util.Arrays.stream(question.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+"))
+            .filter(word -> word.length() > 1 && !stop.contains(word))
+            .distinct().limit(20).collect(java.util.stream.Collectors.joining(" OR "));
+    }
     public List<SearchResult> searchReference(String reference, int limit) {
         String pattern = "\\m" + reference + "\\M";
         return jdbc.query("""

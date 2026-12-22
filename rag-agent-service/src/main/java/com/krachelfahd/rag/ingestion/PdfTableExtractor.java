@@ -7,7 +7,6 @@ import org.apache.pdfbox.text.TextPosition;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.util.*;
-import java.util.regex.Pattern;
 
 @Component
 public class PdfTableExtractor {
@@ -22,38 +21,64 @@ public class PdfTableExtractor {
         stripper.getText(document);
         List<Line> lines = lines(stripper.glyphs);
         List<KnowledgeChunk> chunks = new ArrayList<>();
-        for (int i = 0; i < lines.size(); i++) {
-            Line header = lines.get(i);
+        for (Line anchor : lines) {
+            int first = anchor.text.indexOf(HEADERS.getFirst());
+            if (first < 0) continue;
             float[] starts = new float[HEADERS.size()];
-            int previous = -1;
+            starts[0] = anchor.x.get(first);
+            float headerBottom = anchor.y;
             boolean found = true;
-            for (int col = 0; col < HEADERS.size(); col++) {
-                int pos = header.text.indexOf(HEADERS.get(col), previous + 1);
-                if (pos < 0) { found = false; break; }
-                starts[col] = header.x.get(pos);
-                previous = pos;
+            for (int col = 1; col < HEADERS.size(); col++) {
+                Line match = null;
+                int offset = -1;
+                for (Line line : lines) {
+                    if (Math.abs(line.y - anchor.y) > 8) continue;
+                    int pos = line.text.indexOf(HEADERS.get(col));
+                    if (pos >= 0 && line.x.get(pos) > starts[col - 1] + 3) {
+                        match = line; offset = pos; break;
+                    }
+                }
+                if (match == null) { found = false; break; }
+                starts[col] = match.x.get(offset);
+                headerBottom = Math.max(headerBottom, match.y);
             }
             if (!found) continue;
-            List<String[]> rows = new ArrayList<>();
-            float lastY = header.y;
-            for (int j = i + 1; j < lines.size(); j++) {
-                Line line = lines.get(j);
-                if (line.y - lastY > 24) break;
-                String[] cells = cells(line, starts);
-                if (!cells[0].isBlank()) {
-                    // The limits table starts with an account type.
-                    if (!cells[0].matches("(?iu)^(courant|épargne|epargne)\\b.*")) break;
-                    rows.add(cells);
-                } else if (!rows.isEmpty()) {
-                    String[] row = rows.getLast();
-                    for (int col = 1; col < cells.length; col++)
-                        if (!cells[col].isBlank()) row[col] = (row[col] + " " + cells[col]).strip();
+
+            // Account names anchor rows even when adjacent cells wrap above/below them.
+            List<Line> region = new ArrayList<>();
+            List<Line> accounts = new ArrayList<>();
+            float previousY = headerBottom;
+            for (Line line : lines) {
+                if (line.y <= headerBottom + 8) continue;
+                if (line.y - previousY > 24) {
+                    if (!accounts.isEmpty()) break;
+                    previousY = line.y;
                 }
-                lastY = line.y;
+                String firstCell = cells(line, starts)[0];
+                if (!firstCell.isBlank()) {
+                    if (!firstCell.matches("(?iu)^(courant|épargne|epargne)\\b.*")) {
+                        if (!accounts.isEmpty()) break;
+                        continue;
+                    }
+                    accounts.add(line);
+                }
+                region.add(line);
+                previousY = line.y;
             }
-            for (String[] row : rows) {
-                if (row[1].isBlank() || row[2].isBlank()) continue;
-                // One passage per cell keeps each limit attached to its account and column.
+            for (int r = 0; r < accounts.size(); r++) {
+                Line account = accounts.get(r);
+                float lower = r == 0 ? account.y - 9 : (accounts.get(r - 1).y + account.y) / 2;
+                float upper = r + 1 == accounts.size() ? account.y + 9
+                    : (account.y + accounts.get(r + 1).y) / 2;
+                String[] row = new String[starts.length];
+                Arrays.fill(row, "");
+                for (Line line : region) {
+                    if (line.y < lower || line.y >= upper) continue;
+                    String[] parts = cells(line, starts);
+                    for (int col = 0; col < row.length; col++)
+                        if (!parts[col].isBlank()) row[col] = (row[col] + " " + parts[col]).strip();
+                }
+                if (row[0].isBlank() || row[1].isBlank() || row[2].isBlank()) continue;
                 for (int col = 1; col < row.length; col++) {
                     if (row[col].isBlank()) continue;
                     String text = "Plafonds et limites. " + row[0] + " — " + LABELS.get(col)
@@ -64,7 +89,6 @@ public class PdfTableExtractor {
         }
         return chunks;
     }
-
     private static String[] cells(Line line, float[] starts) {
         StringBuilder[] values = new StringBuilder[starts.length];
         for (int i = 0; i < values.length; i++) values[i] = new StringBuilder();

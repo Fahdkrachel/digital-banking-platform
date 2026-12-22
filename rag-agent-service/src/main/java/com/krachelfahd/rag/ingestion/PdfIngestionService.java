@@ -64,8 +64,11 @@ public class PdfIngestionService {
         }
         store.removeDocument(document);
         for (KnowledgeChunk chunk : chunks) store.save(chunk, embeddings.passageVector(chunk.text()));
-        return new IngestionResult(document, chunks.size(), describeImages);
+        var tableChunks = chunks.stream().filter(chunk -> chunk.kind().equals("TABLE_ROW")).toList();
+        var tablePages = tableChunks.stream().map(KnowledgeChunk::page).distinct().sorted().toList();
+        return new IngestionResult(document, chunks.size(), describeImages, tableChunks.size(), tablePages);
     }
 
-    public record IngestionResult(String document, int chunks, boolean imagesDescribed) {}
+    public record IngestionResult(String document, int chunks, boolean imagesDescribed,
+                                  int tableRows, List<Integer> tablePages) {}
 }
