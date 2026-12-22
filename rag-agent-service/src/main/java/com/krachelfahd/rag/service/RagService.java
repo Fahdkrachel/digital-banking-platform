@@ -5,7 +5,9 @@ import com.krachelfahd.rag.mcp.BankTools;
 import com.krachelfahd.rag.model.SearchResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import java.text.Normalizer;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Service
@@ -22,6 +24,12 @@ public class RagService {
     }
 
     public Answer ask(String question) {
+        if (isIdentityQuestion(question)) {
+            return new Answer("Je suis l’assistant virtuel de K-Bank, développé par Fahd. " +
+                "Je suis là pour faciliter vos démarches et répondre à vos questions bancaires. " +
+                "J’aide aussi les employés à consulter et comprendre les informations bancaires. " +
+                "Je ne réalise pas d’opérations bancaires.", List.of());
+        }
         List<SearchResult> hits = search.search(question);
         if (!llm.enabled()) return new Answer(hits.isEmpty()
             ? "Je ne trouve pas l'information. La génération cloud est désactivée."
@@ -41,6 +49,15 @@ public class RagService {
         if (bankTools == null) return new Answer(llm.answer(prompt), hits);
         return new Answer(llm.answerWithTools(prompt, bankTools.llmToolDefinitions(),
             call -> bankTools.executeLlmTool(call.name(), call.arguments())), hits);
+    }
+
+    private boolean isIdentityQuestion(String question) {
+        if (question == null || question.isBlank()) return false;
+        String normalized = Normalizer.normalize(question, Normalizer.Form.NFD)
+            .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).trim();
+        return normalized.matches(".*\\b(qui es-tu|qui etes-vous|qui es tu|qui etes tu|tu es qui|vous etes qui|" +
+            "comment t'appelles-tu|comment vous appelez-vous|quel est ton role|" +
+            "quel est votre role|que fais-tu|que faites-vous)\\b.*");
     }
 
     public record Answer(String answer, List<SearchResult> sources) {}
