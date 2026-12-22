@@ -15,10 +15,27 @@ class RagServiceTest {
     private final LlmClient llm = mock(LlmClient.class);
     private final RagService rag = new RagService(search, llm);
 
-    @Test void noRelevantSourceDoesNotCallModel() {
+    @Test void noRelevantSourceWhenLlmDisabledDoesNotGenerateAnswer() {
         when(search.search("Question")).thenReturn(List.of());
-        assertThat(rag.ask("Question").answer()).isEqualTo("Je ne trouve pas l'information.");
-        verifyNoInteractions(llm);
+        when(llm.enabled()).thenReturn(false);
+
+        assertThat(rag.ask("Question").answer())
+            .isEqualTo("Je ne trouve pas l'information. La génération cloud est désactivée.");
+        verify(llm, never()).answer(anyString());
+    }
+
+    @Test void noRelevantSourceWhenLlmEnabledPromptsWithNoDocumentContext() {
+        when(search.search("Question")).thenReturn(List.of());
+        when(llm.enabled()).thenReturn(true);
+        when(llm.answer(anyString())).thenReturn("Je ne trouve pas l'information.");
+
+        var answer = rag.ask("Question");
+
+        assertThat(answer.answer()).isEqualTo("Je ne trouve pas l'information.");
+        assertThat(answer.sources()).isEmpty();
+        ArgumentCaptor<String> promptCaptor = ArgumentCaptor.forClass(String.class);
+        verify(llm).answer(promptCaptor.capture());
+        assertThat(promptCaptor.getValue()).contains("Aucun passage documentaire pertinent.");
     }
 
     @Test void returnsSourceWithAnswer() {
