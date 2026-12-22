@@ -12,5 +12,6 @@
     <module>transaction-service</module>
     <module>kguard-service</module>
     <module>notification-service</module>
+    <module>rag-agent-service</module>
   </modules>
 </project>
