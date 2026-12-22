@@ -15,6 +15,7 @@ import org.springframework.web.client.RestClient;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -96,6 +97,66 @@ public class BankTools {
             Map.of("amount", amount, "from", from, "to", to), "fees-fx-service"));
     }
 
+    public List<Map<String, Object>> llmToolDefinitions() {
+        return List.of(
+            tool("get_account", "Consulter un compte et ses plafonds", Map.of(
+                "id", parameter("string", "Identifiant ACC")), "id"),
+            tool("get_transaction", "Consulter une transaction", Map.of(
+                "id", parameter("string", "Identifiant TXN")), "id"),
+            tool("get_account_transactions", "Consulter les transactions d'un compte", Map.of(
+                "accountId", parameter("string", "Identifiant ACC")), "accountId"),
+            tool("get_risk", "Consulter le score K-Guard", Map.of(
+                "id", parameter("string", "Identifiant TXN")), "id"),
+            tool("get_notification", "Consulter une notification", Map.of(
+                "id", parameter("string", "Identifiant notification")), "id"),
+            tool("calculate_fee", "Calculer des frais sans créer de transaction", Map.of(
+                "type", parameter("string", "Type de frais, par exemple NATIONAL_TRANSFER"),
+                "amount", parameter("number", "Montant"), "currency", parameter("string", "MAD, EUR ou USD")),
+                "type", "amount", "currency"),
+            tool("convert_currency", "Calculer une conversion sans mouvement de fonds", Map.of(
+                "amount", parameter("number", "Montant"),
+                "from", parameter("string", "Devise source MAD, EUR ou USD"),
+                "to", parameter("string", "Devise cible MAD, EUR ou USD")), "amount", "from", "to")
+        );
+    }
+
+    public String executeLlmTool(String name, String arguments) {
+        try {
+            JsonNode args = json.readTree(arguments);
+            return switch (name) {
+                case "get_account" -> account(required(args, "id"));
+                case "get_transaction" -> transaction(required(args, "id"));
+                case "get_account_transactions" -> accountTransactions(required(args, "accountId"));
+                case "get_risk" -> risk(required(args, "id"));
+                case "get_notification" -> notification(required(args, "id"));
+                case "calculate_fee" -> fee(required(args, "type"),
+                    new BigDecimal(required(args, "amount")), required(args, "currency"));
+                case "convert_currency" -> convert(new BigDecimal(required(args, "amount")),
+                    required(args, "from"), required(args, "to"));
+                default -> unavailable("outil-inconnu", "CLOSED");
+            };
+        } catch (Exception exception) {
+            return unavailable("outil", "CLOSED");
+        }
+    }
+
+    private static String required(JsonNode args, String field) {
+        JsonNode value = args.path(field);
+        if (value.isMissingNode() || value.isNull() || value.asText().isBlank())
+            throw new IllegalArgumentException("Paramètre requis");
+        return value.asText();
+    }
+
+    private static Map<String, Object> parameter(String type, String description) {
+        return Map.of("type", type, "description", description);
+    }
+
+    private static Map<String, Object> tool(String name, String description,
+            Map<String, Object> properties, String... required) {
+        return Map.of("type", "function", "function", Map.of(
+            "name", name, "description", description,
+            "parameters", Map.of("type", "object", "properties", properties, "required", required)));
+    }
     private RestClient client(RestClient.Builder builder, String baseUrl) {
         var httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
         var requestFactory = new JdkClientHttpRequestFactory(httpClient);
