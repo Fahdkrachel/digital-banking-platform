@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/fx")
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 public class ExchangeRateController {
     private final CurrencyConversionService conversion;
     public ExchangeRateController(CurrencyConversionService conversion) { this.conversion = conversion; }

@@ -10,6 +10,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/transactions")
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 public class TransactionController {
     private final TransactionService service;
     public TransactionController(TransactionService service) { this.service=service; }

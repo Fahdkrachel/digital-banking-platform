@@ -28,6 +28,25 @@ public class BankTools {
     private final RestClient notifications;
     private final ObjectMapper json;
     private final CircuitBreakerRegistry breakers;
+    private final ServiceTokenProvider serviceTokens;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public BankTools(RestClient.Builder builder, ObjectMapper json,
+            @Value("${bank.services.accounts}") String accounts,
+            @Value("${bank.services.transactions}") String transactions,
+            @Value("${bank.services.fees}") String fees,
+            @Value("${bank.services.risks}") String risks,
+            @Value("${bank.services.notifications}") String notifications,
+            CircuitBreakerRegistry breakers, ServiceTokenProvider serviceTokens) {
+        this.accounts = client(builder, accounts);
+        this.transactions = client(builder, transactions);
+        this.fees = client(builder, fees);
+        this.risks = client(builder, risks);
+        this.notifications = client(builder, notifications);
+        this.json = json;
+        this.breakers = breakers;
+        this.serviceTokens = serviceTokens;
+    }
 
     public BankTools(RestClient.Builder builder, ObjectMapper json,
             @Value("${bank.services.accounts}") String accounts,
@@ -36,13 +55,7 @@ public class BankTools {
             @Value("${bank.services.risks}") String risks,
             @Value("${bank.services.notifications}") String notifications,
             CircuitBreakerRegistry breakers) {
-        this.accounts = client(builder, accounts);
-        this.transactions = client(builder, transactions);
-        this.fees = client(builder, fees);
-        this.risks = client(builder, risks);
-        this.notifications = client(builder, notifications);
-        this.json = json;
-        this.breakers = breakers;
+        this(builder, json, accounts, transactions, fees, risks, notifications, breakers, null);
     }
 
     @Tool(name="get_account", description="Lecture seule. Consulte solde, réservations, plafonds et statut d'un compte.")
@@ -183,12 +196,16 @@ public class BankTools {
     }
 
     private String get(RestClient client, String path, String id, String source, String... fields) {
-        JsonNode data = client.get().uri(path, id).retrieve().body(JsonNode.class);
+        var request = client.get();
+        if (serviceTokens != null) request.header("Authorization", "Bearer " + serviceTokens.token());
+        JsonNode data = request.uri(path, id).retrieve().body(JsonNode.class);
         return envelope(source, project(data, fields));
     }
 
     private String post(RestClient client, String path, Object body, String source) {
-        JsonNode data = client.post().uri(path).body(body).retrieve().body(JsonNode.class);
+        var request = client.post();
+        if (serviceTokens != null) request.header("Authorization", "Bearer " + serviceTokens.token());
+        JsonNode data = request.uri(path).body(body).retrieve().body(JsonNode.class);
         return envelope(source, data);
     }
 

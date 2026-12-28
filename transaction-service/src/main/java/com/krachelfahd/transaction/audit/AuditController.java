@@ -5,6 +5,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/audit")
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 public class AuditController {
     private final AuditRepository repository;
     public AuditController(AuditRepository repository) { this.repository=repository; }

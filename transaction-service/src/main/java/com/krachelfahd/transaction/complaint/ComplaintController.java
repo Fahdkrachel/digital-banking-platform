@@ -8,6 +8,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/complaints")
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 public class ComplaintController {
     private final ComplaintService service;
     public ComplaintController(ComplaintService service) { this.service=service; }

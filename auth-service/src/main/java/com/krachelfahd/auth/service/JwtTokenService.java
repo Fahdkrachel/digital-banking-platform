@@ -35,5 +35,9 @@ public class JwtTokenService {
         return new Token(value, "Bearer", expires, roles);
     }
 
+    public Token issueService(String clientId) {
+        return issue("service:" + clientId, java.util.Set.of(AppRole.SERVICE));
+    }
+
     public record Token(String accessToken, String tokenType, Instant expiresAt, java.util.Set<AppRole> roles) {}
 }

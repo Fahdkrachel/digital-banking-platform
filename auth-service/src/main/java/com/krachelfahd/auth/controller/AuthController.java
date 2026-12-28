@@ -34,9 +34,15 @@ public class AuthController {
         return auth.login(request.email(), request.password());
     }
 
+    @PostMapping("/service-token")
+    public JwtTokenService.Token serviceToken(@Valid @RequestBody ServiceCredentials request) {
+        return auth.serviceToken(request.clientId(), request.clientSecret());
+    }
+
     @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMIN')")
+    @io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
     public AuthService.UserView createStaff(@Valid @RequestBody CreateUser request) {
         return auth.createUser(request.email(), request.password(), request.roles());
     }
@@ -46,4 +52,5 @@ public class AuthController {
     public record CreateUser(@NotBlank @Email String email,
                              @NotBlank @Size(min = 12, max = 100) String password,
                              @NotEmpty Set<AppRole> roles) {}
+    public record ServiceCredentials(@NotBlank String clientId, @NotBlank String clientSecret) {}
 }
