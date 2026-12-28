@@ -13,6 +13,10 @@
 > [!IMPORTANT]
 > Ce projet est purement pédagogique : il ne se connecte à aucune vraie banque et **ne doit jamais traiter de données bancaires réelles**.
 
+> [!NOTE]
+> 📄 **Rapport de projet complet (PDF — 32 pages)** : [Consulter le rapport technique & d'architecture logicielle](docs/K-Bank-Rapport-Projet.pdf)  
+> *Réalisé par **Fahd KRACHEL** & **Abdelhadi OMARI** — Encadré par **Pr. Mohamed YOUSSFI** (ENSET Mohammedia, Université Hassan II de Casablanca — Décembre 2026).*
+
 ---
 
 ## Table des matières
@@ -34,6 +38,20 @@
 ## Architecture générale
 
 ![Architecture générale K-Bank](docs/architecture/K-Bank-Architecture.jpg)
+
+### Interface client Angular
+
+Le dépôt contient une interface web Angular dédiée au client dans `client-web/`. Elle passe par l'API Gateway (`localhost:8090`) et propose une connexion JWT, un tableau de bord, la consultation des comptes et transactions, la création d'un virement et l'accès à l'assistant RAG. L’assistant offre un mode vocal de démonstration avec les API vocales du navigateur (reconnaissance de la question, appel RAG existant, lecture de la réponse). Ce mode fonctionne par tours de parole et n’utilise pas WebRTC. Le proxy Angular local relaie les requêtes `/api` vers la Gateway.
+
+Pour la lancer dans un terminal séparé, après avoir démarré la Gateway et les microservices nécessaires :
+
+```powershell
+cd client-web
+npm install
+npm start
+```
+
+Ouvrir ensuite `http://localhost:4200`. Le compte client de démonstration doit déjà exister dans `auth-service` et être associé à des comptes dans `account-service`. La liaison stricte entre l'identité JWT et les comptes retournés reste à compléter côté backend.
 
 >
 
@@ -260,9 +278,33 @@ Le workflow `.github/workflows/ci.yml` s'exécute sur chaque `push` et `pull_req
 
 ## Captures d'écran & Aperçu visuel
 
-Les captures ci-dessous illustrent le fonctionnement complet de la plateforme (à placer dans `docs/screenshots/`).
+Les captures ci-dessous illustrent l'interface client Angular ainsi que le fonctionnement complet du backend (stockées dans `docs/screenshots/`).
 
-### 1. Infrastructure, Découverte & Bus d'événements (Eureka & Axon Server)
+### 1. Démo de l'interface client Angular (`localhost:4200`)
+
+#### Page de connexion — Espace Client
+![Connexion Espace Client Angular](docs/screenshots/angular-login.jpg)
+> Écran d'authentification de l'espace client Angular connecté à `auth-service` via l'API Gateway (JWT).
+
+#### Vue d'ensemble du tableau de bord (`/app/overview`)
+![Vue d'ensemble Angular](docs/screenshots/angular-overview.jpg)
+> Synthèse de la situation client : solde disponible total (`MAD`), nombre de comptes actifs, opérations récentes, aperçu des comptes et actions rapides (virement, consultation, Assistant K).
+
+#### Détail des comptes (`/app/accounts`)
+![Mes comptes Angular](docs/screenshots/angular-accounts.png)
+> Consultation détaillée des comptes (`COMPTE PREMIUM`) : solde disponible, solde comptable, montant réservé, plafond de virement journalier et identifiant `ACC-...`.
+
+#### Assistant K — Interface de l'agent IA (`/app/assistant`)
+![Assistant K Présentation](docs/screenshots/angular-assistant-intro.png)
+> Interface conversationnelle de **l'Assistant K** propulsée par `rag-agent-service`, avec suggestions de questions et rappel de son périmètre en lecture/information.
+
+#### Assistant K — Réponse RAG sourcée (`Knowledge_Base.pdf`)
+![Assistant K Réponse RAG sourcée](docs/screenshots/angular-assistant-rag.png)
+> Démonstration du pipeline RAG : réponse structurée citant `[Knowledge_Base.pdf, page 5]`, affichage des sources consultées (`TABLE_ROW`, pertinence `100%`) et proposition d'interrogation ciblée d'un compte via l'outil métier.
+
+---
+
+### 2. Infrastructure, Découverte & Bus d'événements (Eureka & Axon Server)
 
 #### Enregistrement des microservices dans Eureka
 ![Enregistrement des services dans Eureka](docs/screenshots/eurika%20enregistrement%20de%20tous%20les%20services%20.png)
@@ -278,7 +320,7 @@ Les captures ci-dessous illustrent le fonctionnement complet de la plateforme (�
 
 ---
 
-### 2. API Gateway & Documentation Swagger / OpenAPI
+### 3. API Gateway & Documentation Swagger / OpenAPI
 
 #### Centralisation Swagger UI dans l'API Gateway
 ![Centralisation Swagger dans l'API Gateway](docs/screenshots/centralisation%20swager%20api%20dans%20gatway.png)
@@ -310,15 +352,15 @@ Les captures ci-dessous illustrent le fonctionnement complet de la plateforme (�
 
 ---
 
-### 3. Notifications E-mail
+### 4. Notifications E-mail
 
 #### E-mail de notification reçu
-![E-mail de notification reçu](docs/screenshots/email%20bien%20re%C3%A7u.jpeg)
+![E-mail de notification reçu](docs/screenshots/email%20bien%20recu.jpeg)
 > Preuve de réception d'un e-mail transactionnel envoyé automatiquement par `notification-service` via SMTP suite à un événement métier Axon.
 
 ---
 
-### 4. CI/CD (GitHub Actions) & Qualité de code (SonarQube Cloud)
+### 5. CI/CD (GitHub Actions) & Qualité de code (SonarQube Cloud)
 
 #### Pipeline GitHub Actions (`fees-fx-service`)
 ![Pipeline CI fees-fx-service](docs/screenshots/ci%20pour%20fees-fx-service.png)
@@ -357,6 +399,7 @@ Les captures ci-dessous illustrent le fonctionnement complet de la plateforme (�
 
 ```text
 K-Bank/
+├── client-web/                  # Interface Angular pour les clients (port 4200, hors Maven)
 ├── account-service/             # Gestion clients, comptes, cartes et mouvements (:8081)
 ├── auth-service/                # Authentification, rôles et émission JWT (:8087)
 ├── fees-fx-service/             # Calcul de frais et conversions de devises (:8083)
