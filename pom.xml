@@ -13,6 +13,7 @@
     <module>kguard-service</module>
     <module>notification-service</module>
     <module>rag-agent-service</module>
+    <module>auth-service</module>
     <module>infrastructure/eureka-server</module>
     <module>infrastructure/config-server</module>
     <module>infrastructure/api-gateway</module>

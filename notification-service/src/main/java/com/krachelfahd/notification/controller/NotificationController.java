@@ -9,6 +9,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/notifications")
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 public class NotificationController {
     private final NotificationService service;
     public NotificationController(NotificationService service) { this.service=service; }

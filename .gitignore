@@ -3,6 +3,9 @@
 **/.idea/
 **/node_modules/
 *.iml
+.env
+.env.*
+!.env.example
 /my-ia-agents-app/
 
 /rag-agent-service/models/

@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/fees")
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 public class FeeController {
     private final FeeCalculationService fees;
     public FeeController(FeeCalculationService fees) { this.fees = fees; }

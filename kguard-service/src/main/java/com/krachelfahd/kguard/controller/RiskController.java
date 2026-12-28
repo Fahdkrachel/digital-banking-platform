@@ -8,6 +8,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/risks")
+@io.swagger.v3.oas.annotations.security.SecurityRequirement(name = "bearerAuth")
 public class RiskController {
     private final RiskAssessmentService service;
     public RiskController(RiskAssessmentService service) { this.service=service; }
